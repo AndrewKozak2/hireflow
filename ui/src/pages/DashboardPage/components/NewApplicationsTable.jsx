@@ -2,14 +2,15 @@ import {
   Avatar,
   Badge,
   Flex,
-  RingProgress,
   Stack,
   Text,
+  Tooltip,
   UnstyledButton,
 } from "@mantine/core";
 import { useDateTime } from "../../../hooks/useDateTime";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../../../routes/routes";
+import { formatSourceName } from "../../AnalyticsPage/components/SourceBreakdown/helper";
 
 function getInitials(firstName, lastName, email) {
   if (firstName && lastName) {
@@ -21,17 +22,21 @@ function getInitials(firstName, lastName, email) {
   return "?";
 }
 
+// Same hues as the analytics source chart (SourceBreakdown/helper.js), as
+// Mantine palette names. The stored values are lower_snake_case.
+const SOURCE_BADGE_COLORS = {
+  djinni: "green",
+  dou: "blue",
+  linkedin: "indigo",
+  referral: "orange",
+  email: "teal",
+};
+
 function getSourceBadgeDetails(source) {
-  switch (source?.toLowerCase()) {
-    case "djinni":
-      return { color: "green", label: "Djinni" };
-    case "linkedin":
-      return { color: "indigo", label: "LinkedIn" };
-    case "talent pool":
-      return { color: "grape", label: "Talent Pool" };
-    default:
-      return { color: "gray", label: source || "Email" };
-  }
+  return {
+    color: SOURCE_BADGE_COLORS[source?.toLowerCase()] ?? "gray",
+    label: formatSourceName(source) || "Unknown",
+  };
 }
 
 export function NewApplicationsTable({ applications }) {
@@ -52,7 +57,7 @@ export function NewApplicationsTable({ applications }) {
           app.candidate?.firstName || app.candidate?.lastName;
         const displayName = hasFullDetail
           ? `${app.candidate.firstName} ${app.candidate.lastName}`
-          : app.candidate?.email || "anonymous-applicant@gmail.com";
+          : app.candidate?.email || "Unnamed applicant";
 
         const jobTitle = app.job?.title || "Unknown Job";
         const initials = getInitials(
@@ -66,19 +71,17 @@ export function NewApplicationsTable({ applications }) {
           <UnstyledButton
             key={app.id}
             onClick={() => handleViewApplication(app.id)}
-            sx={{
-              padding: "var(--mantine-spacing-md) 0",
-              borderBottom: "1px solid var(--mantine-color-gray-2)",
-              width: "100%",
-            }}
+            py="sm"
+            w="100%"
+            style={{ borderBottom: "1px solid var(--mantine-color-gray-2)" }}
           >
             <Flex align="center" justify="space-between" wrap="nowrap" gap="md">
-              <Flex align="center" gap="md" sx={{ flex: 1, minWidth: 0 }}>
+              <Flex align="center" gap="md" miw={0} style={{ flex: 1 }}>
                 <Avatar color="blue" radius="xl" size="md">
                   {initials}
                 </Avatar>
 
-                <Stack gap={2} sx={{ overflow: "hidden" }}>
+                <Stack gap={2} miw={0}>
                   <Text fw={600} size="sm" c="blue.7" truncate>
                     {displayName}
                   </Text>
@@ -95,13 +98,13 @@ export function NewApplicationsTable({ applications }) {
                 </Stack>
               </Flex>
 
-              <Flex align="center" gap="xl" sx={{ flexShrink: 0 }}>
+              <Flex align="center" gap="lg" style={{ flexShrink: 0 }}>
                 <Badge color={sourceDetails.color} variant="light" size="sm">
                   {sourceDetails.label}
                 </Badge>
 
-                <Flex align="center" justify="center" w={45}>
-                  {app.aiScore ? (
+                <Flex align="center" justify="center" w={64}>
+                  {app.aiScore != null ? (
                     <Badge
                       color={getScoreColor(app.aiScore)}
                       variant="light"
@@ -110,30 +113,22 @@ export function NewApplicationsTable({ applications }) {
                     >
                       {app.aiScore}%
                     </Badge>
-                  ) : app.source === "email" && !app.aiScore ? (
-                    <Badge
-                      size="xl"
-                      color="gray"
-                      variant="light"
-                      circle
-                      styles={{ label: { fontSize: "8px" } }}
-                    >
-                      No CV
-                    </Badge>
+                  ) : app.source === "email" ? (
+                    <Tooltip label="No AI score yet">
+                      <Badge color="gray" variant="light" size="sm">
+                        No CV
+                      </Badge>
+                    </Tooltip>
                   ) : (
-                    <RingProgress
-                      size={24}
-                      thickness={3}
-                      sections={[{ value: 40, color: "blue" }]}
-                    />
+                    <Tooltip label="Not scored yet">
+                      <Text size="sm" c="dimmed">
+                        —
+                      </Text>
+                    </Tooltip>
                   )}
                 </Flex>
 
-                <Text
-                  size="xs"
-                  c="dimmed"
-                  sx={{ width: 60, textAlign: "right" }}
-                >
+                <Text size="xs" c="dimmed" w={72} ta="right">
                   {app.createdAt ? formatRelativeDate(app.createdAt) : ""}
                 </Text>
               </Flex>

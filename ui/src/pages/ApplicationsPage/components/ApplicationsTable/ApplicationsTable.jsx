@@ -414,7 +414,6 @@ export const ApplicationsTable = ({
             linkedin: "indigo",
             manual: "gray",
             referral: "orange",
-            talent_pool: "#7048e8",
           };
           return (
             <Badge

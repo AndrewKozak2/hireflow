@@ -24,14 +24,17 @@ function getStageLabel(stage) {
   return stage;
 }
 
+// The funnel is cumulative (each stage counts applications that reached it or
+// went further), so "New" is every application received and each conversion
+// to the next stage is at most 100%.
 function buildFunnelViewModel(data) {
-  const pipelineStages = data.filter((stage) => stage.stage !== "New");
-  const maxCount = Math.max(...pipelineStages.map((stage) => stage.count), 0);
+  const maxCount = Math.max(...data.map((stage) => stage.count), 0);
 
-  return pipelineStages.map((stage) => {
+  return data.map((stage, index) => {
     const count = stage.count;
     const proportionalWidth =
       maxCount > 0 ? Math.round((count / maxCount) * 100) : 0;
+    const previousCount = index > 0 ? data[index - 1].count : null;
 
     return {
       stage: stage.stage,
@@ -39,6 +42,8 @@ function buildFunnelViewModel(data) {
       count,
       averageDays: stage.avgDays,
       width: count > 0 ? Math.max(proportionalWidth, 8) : 0,
+      conversion:
+        previousCount > 0 ? Math.round((count / previousCount) * 100) : null,
     };
   });
 }
@@ -110,11 +115,11 @@ export function RecruitmentFunnel({ from, to }) {
                 stage.width === 0 ? MIN_VISIBLE_BAR_WIDTH : `${stage.width}%`;
 
               return (
-                <Flex key={stage.stage} py={6} align="center" gap="xl">
+                <Flex key={stage.stage} py={6} align="center" gap="md">
                   <Text
                     size="sm"
                     fw={500}
-                    miw={140}
+                    miw={110}
                     c={theme.colors.gray[9]}
                     style={{ flexShrink: 0 }}
                   >
@@ -135,6 +140,11 @@ export function RecruitmentFunnel({ from, to }) {
                           <Text size="xs" c={theme.white}>
                             {stage.count} applications
                           </Text>
+                          {stage.conversion != null && (
+                            <Text size="xs" c={theme.white}>
+                              {stage.conversion}% of the previous stage
+                            </Text>
+                          )}
                           <Text size="xs" c={theme.white}>
                             {stage.averageDays == null
                               ? "No completed stays at this stage yet"
@@ -145,12 +155,7 @@ export function RecruitmentFunnel({ from, to }) {
                     >
                       <Paper
                         radius="xs"
-                        px="sm"
                         h={28}
-                        display="flex"
-                        c={
-                          stage.count === 0 ? theme.colors.gray[6] : theme.white
-                        }
                         bg={
                           stage.count === 0 ? theme.colors.gray[1] : undefined
                         }
@@ -159,7 +164,6 @@ export function RecruitmentFunnel({ from, to }) {
                         onMouseEnter={() => setHoveredStage(stage.stage)}
                         onMouseLeave={() => setHoveredStage(null)}
                         style={{
-                          alignItems: "center",
                           background:
                             stage.count > 0 ? activeGradient : undefined,
                           boxShadow: isHovered ? theme.shadows.sm : undefined,
@@ -167,24 +171,24 @@ export function RecruitmentFunnel({ from, to }) {
                           transition:
                             "width 160ms ease, box-shadow 120ms ease, transform 120ms ease",
                         }}
-                      >
-                        <Text size="xs" fw={600}>
-                          {stage.count}
-                        </Text>
-                      </Paper>
+                      />
                     </Tooltip>
                   </Box>
 
-                  <Text
-                    size="sm"
-                    c={theme.colors.gray[7]}
-                    ff="monospace"
-                    w={38}
-                    ta="left"
+                  <Flex
+                    w={88}
+                    gap={8}
+                    align="baseline"
+                    justify="flex-end"
                     style={{ flexShrink: 0 }}
                   >
-                    {stage.count}
-                  </Text>
+                    <Text size="sm" fw={600} c={theme.colors.gray[9]}>
+                      {stage.count}
+                    </Text>
+                    <Text size="xs" c={theme.colors.gray[6]} w={36} ta="right">
+                      {stage.conversion == null ? "" : `${stage.conversion}%`}
+                    </Text>
+                  </Flex>
                 </Flex>
               );
             })}

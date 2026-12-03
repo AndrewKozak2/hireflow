@@ -1,7 +1,26 @@
 .wrapper {
   display: flex;
-  gap: 40px;
-  align-items: flex-start;
+  gap: 32px;
+  align-items: center;
+}
+
+.wrapper > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Stack by the card's own width, not the window's: the card is half-width
+   from the md breakpoint up, so a window-based query missed laptop widths
+   where the donut and the table don't fit side by side. */
+.container {
+  container-type: inline-size;
+}
+
+@container (max-width: 500px) {
+  .wrapper {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 .skeleton {
   padding: 20px;

@@ -12,6 +12,7 @@ import { IconAlertCircle } from "@tabler/icons-react";
 import { AnalyticsService } from "../../../../services/AnalyticsService";
 import { RecruitmentCostMetrics } from "../RecruitmentCostMetrics/RecruitmentCostMetrics";
 import { CostBreakdownSection } from "../RecruitmentCostBreakdowns/CostBreakdownSection/CostBreakdownSection";
+import { formatSourceName } from "../SourceBreakdown/helper";
 
 const formatBreakdownLabel = (value) =>
   String(value || "Other")
@@ -71,7 +72,7 @@ export function RecruitmentCosts({ from, to }) {
   const sourceItems = (data.bySource ?? [])
     .filter((item) => item.source)
     .map((item) => ({
-      label: formatBreakdownLabel(item.source),
+      label: formatSourceName(item.source),
       value: item.totalCost,
     }));
 

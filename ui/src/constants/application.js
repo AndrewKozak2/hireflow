@@ -12,7 +12,6 @@ export const SOURCE_META = {
   djinni: { color: "green", label: "Djinni" },
   dou: { color: "blue", label: "DOU" },
   linkedin: { color: "indigo", label: "LinkedIn" },
-  talent_pool: { color: "grape", label: "Talent Pool" },
   manual: { color: "gray", label: "Manual" },
   referral: { color: "cyan", label: "Referral" },
 };

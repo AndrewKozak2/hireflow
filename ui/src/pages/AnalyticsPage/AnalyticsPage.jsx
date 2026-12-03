@@ -184,11 +184,7 @@ const AnalyticsPage = () => {
             Recruitment performance overview
           </Text>
         </Box>
-        <Group
-          gap="sm"
-          align="center"
-          style={{ width: { base: "100%", sm: "auto" } }}
-        >
+        <Group gap="sm" align="center" w={{ base: "100%", sm: "auto" }}>
           <Select
             value={activePreset}
             onChange={handlePresetChange}

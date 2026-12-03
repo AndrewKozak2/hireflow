@@ -88,18 +88,20 @@ export const SourceBreakdown = ({ from, to }) => {
         Applications received in this period
       </Text>
 
-      <div className={styles.wrapper}>
-        <SourceDonutChart
-          data={data}
-          activeSource={activeSource}
-          onSelect={handleSelect}
-        />
+      <div className={styles.container}>
+        <div className={styles.wrapper}>
+          <SourceDonutChart
+            data={data}
+            activeSource={activeSource}
+            onSelect={handleSelect}
+          />
 
-        <SourceBreakdownTable
-          data={data}
-          activeSource={activeSource}
-          onRowSelect={handleSelect}
-        />
+          <SourceBreakdownTable
+            data={data}
+            activeSource={activeSource}
+            onRowSelect={handleSelect}
+          />
+        </div>
       </div>
     </Card>
   );
