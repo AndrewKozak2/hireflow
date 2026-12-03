@@ -88,9 +88,12 @@ export function RecruitmentFunnel({ from, to }) {
       h="100%"
       style={{ display: "flex", flexDirection: "column" }}
     >
-      <Title order={3} fz={15} mb={15} c={theme.colors.gray[9]}>
+      <Title order={3} fz={15} c={theme.colors.gray[9]}>
         Recruitment funnel
       </Title>
+      <Text size="xs" c={theme.colors.gray[6]} mb={15}>
+        Applications received in this period that reached each stage or further
+      </Text>
 
       {!hasData ? (
         <Center py="xl">
@@ -133,8 +136,9 @@ export function RecruitmentFunnel({ from, to }) {
                             {stage.count} applications
                           </Text>
                           <Text size="xs" c={theme.white}>
-                            Avg {stage.averageDays.toFixed(1)} days at this
-                            stage
+                            {stage.averageDays == null
+                              ? "No completed stays at this stage yet"
+                              : `Avg ${stage.averageDays.toFixed(1)} days at this stage`}
                           </Text>
                         </Stack>
                       }

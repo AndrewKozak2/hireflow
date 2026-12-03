@@ -15,10 +15,8 @@ describe("AnalyticsRepository", () => {
   describe("getRawMetrics — AI coverage", () => {
     const getMetricsSql = async (): Promise<string> => {
       await repository.getRawMetrics(
-        "2026-11-01",
-        "2026-11-30",
-        "2026-10-02",
-        "2026-10-31",
+        { from: "2026-11-01", to: "2026-11-30", tz: "Europe/Kyiv" },
+        { from: "2026-10-02", to: "2026-10-31", tz: "Europe/Kyiv" },
         admin,
       );
       const [sql] = mockDataSource.query.mock.calls[0] as [string, unknown[]];

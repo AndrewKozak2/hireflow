@@ -22,6 +22,7 @@ import {
   RejectionReasonResult,
   JobPerformanceResult,
   RecruitmentCostsAnalyticsResult,
+  AnalyticsRange,
 } from "./interfaces/analytics.interface";
 import { AnalyticsQueryDto } from "./dto/analytics-query.dto";
 import { Roles } from "../auth/decorators/roles.decorator";
@@ -47,8 +48,7 @@ export class AnalyticsController {
     @Query() query: AnalyticsQueryDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<MetricsResult> {
-    this.validateDateRange(query.from, query.to);
-    return this.analyticsService.getMetrics(query.from, query.to, user);
+    return this.analyticsService.getMetrics(this.toRange(query), user);
   }
 
   @Get("funnel")
@@ -63,8 +63,7 @@ export class AnalyticsController {
     @Query() query: AnalyticsQueryDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<FunnelResult[]> {
-    this.validateDateRange(query.from, query.to);
-    return this.analyticsService.getFunnel(query.from, query.to, user);
+    return this.analyticsService.getFunnel(this.toRange(query), user);
   }
 
   @Get("sources")
@@ -79,8 +78,7 @@ export class AnalyticsController {
     @Query() query: AnalyticsQueryDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<SourceResult[]> {
-    this.validateDateRange(query.from, query.to);
-    return this.analyticsService.getSources(query.from, query.to, user);
+    return this.analyticsService.getSources(this.toRange(query), user);
   }
 
   @Get("time-in-stage")
@@ -95,8 +93,7 @@ export class AnalyticsController {
     @Query() query: AnalyticsQueryDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<TimeInStageResult[]> {
-    this.validateDateRange(query.from, query.to);
-    return this.analyticsService.getTimeInStage(query.from, query.to, user);
+    return this.analyticsService.getTimeInStage(this.toRange(query), user);
   }
 
   @Get("rejection-reasons")
@@ -111,12 +108,7 @@ export class AnalyticsController {
     @Query() query: AnalyticsQueryDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<RejectionReasonResult[]> {
-    this.validateDateRange(query.from, query.to);
-    return this.analyticsService.getRejectionReasons(
-      query.from,
-      query.to,
-      user,
-    );
+    return this.analyticsService.getRejectionReasons(this.toRange(query), user);
   }
 
   @Get("jobs-performance")
@@ -131,8 +123,7 @@ export class AnalyticsController {
     @Query() query: AnalyticsQueryDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<JobPerformanceResult[]> {
-    this.validateDateRange(query.from, query.to);
-    return this.analyticsService.getJobsPerformance(query.from, query.to, user);
+    return this.analyticsService.getJobsPerformance(this.toRange(query), user);
   }
 
   @Get("recruitment-costs")
@@ -147,17 +138,15 @@ export class AnalyticsController {
     @Query() query: AnalyticsQueryDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<RecruitmentCostsAnalyticsResult> {
-    this.validateDateRange(query.from, query.to);
     return this.analyticsService.getRecruitmentCostsAnalytics(
-      query.from,
-      query.to,
+      this.toRange(query),
       user,
     );
   }
 
   @Get("dashboard-stats")
   @ApiOperation({
-    summary: "Get 4 core metrics for top dashboard cards with trends",
+    summary: "Get core counts for the dashboard cards with short descriptions",
   })
   @ApiResponse({
     status: 200,
@@ -183,27 +172,32 @@ export class AnalyticsController {
     @CurrentUser() user: JwtPayload,
     @Res() res: Response,
   ): Promise<void> {
-    this.validateDateRange(query.from, query.to);
     if (user.role === UserRole.HIRING_MANAGER) {
       throw new ForbiddenException(
         "Hiring Managers are not authorized to export analytics data.",
       );
     }
-    return this.analyticsService.exportCsv(query.from, query.to, user, res);
+    return this.analyticsService.exportCsv(this.toRange(query), user, res);
   }
 
-  private validateDateRange(from: string, to: string): void {
-    const startDate = new Date(from);
-    const endDate = new Date(to);
+  /** Validates the query and turns it into the range every analytics query uses. */
+  private toRange(query: AnalyticsQueryDto): AnalyticsRange {
+    const startDate = Date.parse(`${query.from}T00:00:00Z`);
+    const endDate = Date.parse(`${query.to}T00:00:00Z`);
+    // Date.parse rolls impossible dates over (2026-02-30 → 2026-03-02), while
+    // Postgres rejects them; parse back to catch them here as a 400, not a 500.
+    const isRealDate = (ms: number, date: string) =>
+      !isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === date;
 
     if (
-      isNaN(startDate.getTime()) ||
-      isNaN(endDate.getTime()) ||
+      !isRealDate(startDate, query.from) ||
+      !isRealDate(endDate, query.to) ||
       startDate > endDate
     ) {
       throw new BadRequestException(
-        "Invalid date range: 'from' date must be earlier or equal to 'to' date.",
+        "Invalid date range: 'from' and 'to' must be real dates and 'from' must be earlier or equal to 'to'.",
       );
     }
+    return { from: query.from, to: query.to, tz: query.tz ?? "UTC" };
   }
 }

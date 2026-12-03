@@ -81,9 +81,12 @@ export const SourceBreakdown = ({ from, to }) => {
 
   return (
     <Card withBorder radius="md" p="lg">
-      <Title order={3} fz={15} mb={15} c={theme.colors.gray[9]}>
+      <Title order={3} fz={15} c={theme.colors.gray[9]}>
         Source breakdown
       </Title>
+      <Text size="xs" c={theme.colors.gray[6]} mb={15}>
+        Applications received in this period
+      </Text>
 
       <div className={styles.wrapper}>
         <SourceDonutChart

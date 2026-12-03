@@ -3,6 +3,7 @@ import { Response } from "express";
 import { JwtPayload } from "../auth/interfaces/jwt-payload.interface";
 import { AnalyticsRepository } from "./analytics.repository";
 import {
+  AnalyticsRange,
   MetricsResult,
   FunnelResult,
   SourceResult,
@@ -10,133 +11,139 @@ import {
   RejectionReasonResult,
   JobPerformanceResult,
   RecruitmentCostsAnalyticsResult,
+  PeriodMetrics,
 } from "./interfaces/analytics.interface";
 import { UserRole } from "../auth/enums/userRole.enum";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const STAGE_LABELS: Record<string, string> = {
+  new: "New",
+  screening: "Screening",
+  pre_interview: "Pre-Interview",
+  technical_interview: "Technical Interview",
+  offer: "Offer",
+  hired: "Hired",
+};
+const STAGE_ORDER = Object.keys(STAGE_LABELS);
+
+/** Shifts a YYYY-MM-DD calendar date by whole days (no time zone involved). */
+export const addDays = (date: string, days: number): string =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+
+/** Inclusive number of calendar days from `from` to `to`. */
+export const daysBetween = (from: string, to: string): number =>
+  Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS,
+  ) + 1;
+
+/** The same number of calendar days immediately before `range`. */
+export const previousRange = (range: AnalyticsRange): AnalyticsRange => {
+  const days = daysBetween(range.from, range.to);
+  return {
+    from: addDays(range.from, -days),
+    to: addDays(range.from, -1),
+    tz: range.tz,
+  };
+};
+
+const round1 = (value: number) => parseFloat(value.toFixed(1));
+const toNumber = (value: string | number | null | undefined) =>
+  Number(value ?? 0);
+const toDaysOrNull = (value: string | number | null | undefined) =>
+  value == null ? null : round1(Number(value));
+const percentOrNull = (part: number, whole: number) =>
+  whole === 0 ? null : round1((part / whole) * 100);
 
 @Injectable()
 export class AnalyticsService {
   constructor(private readonly analyticsRepository: AnalyticsRepository) {}
 
   async getMetrics(
-    from: string,
-    to: string,
+    range: AnalyticsRange,
     user: JwtPayload,
   ): Promise<MetricsResult> {
-    const diffTime = Math.abs(
-      new Date(to).getTime() - new Date(from).getTime(),
-    );
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) || 1;
-
-    const prevTo = new Date(new Date(from).getTime() - 1).toISOString();
-    const prevFrom = new Date(
-      new Date(from).getTime() - diffTime - 1,
-    ).toISOString();
-
+    const prev = previousRange(range);
     const rawResult = await this.analyticsRepository.getRawMetrics(
-      from,
-      to,
-      prevFrom,
-      prevTo,
+      range,
+      prev,
       user,
     );
-
     const row = rawResult[0];
-    const safeDiv = (num: number, den: number) =>
-      den === 0 ? 0 : (num / den) * 100;
+
+    const period = (
+      total: string | number | null | undefined,
+      hired: string | number | null | undefined,
+      offersAccepted: string | number | null | undefined,
+      offersResolved: string | number | null | undefined,
+      avgTime: string | number | null | undefined,
+      aiApps: string | number | null | undefined,
+    ): PeriodMetrics => ({
+      avgTimeToHire: toDaysOrNull(avgTime),
+      hires: toNumber(hired),
+      offerAcceptanceRate: percentOrNull(
+        toNumber(offersAccepted),
+        toNumber(offersResolved),
+      ),
+      totalApplications: toNumber(total),
+      aiCoverage: percentOrNull(toNumber(aiApps), toNumber(total)),
+    });
 
     return {
-      current: {
-        avgTimeToHire: row?.currentAvgTime
-          ? parseFloat(Number(row.currentAvgTime).toFixed(1))
-          : 0,
-        offerAcceptanceRate: parseFloat(
-          safeDiv(
-            Number(row?.currentHired ?? 0),
-            Number(row?.currentOffer ?? 0),
-          ).toFixed(1),
-        ),
-        totalApplications: Number(row?.currentTotal ?? 0),
-        aiCoverage: parseFloat(
-          safeDiv(
-            Number(row?.currentAiApps ?? 0),
-            Number(row?.currentTotal ?? 0),
-          ).toFixed(1),
-        ),
-      },
-      previous: {
-        avgTimeToHire: row?.prevAvgTime
-          ? parseFloat(Number(row.prevAvgTime).toFixed(1))
-          : 0,
-        offerAcceptanceRate: parseFloat(
-          safeDiv(
-            Number(row?.prevHired ?? 0),
-            Number(row?.prevOffer ?? 0),
-          ).toFixed(1),
-        ),
-        totalApplications: Number(row?.prevTotal ?? 0),
-        aiCoverage: parseFloat(
-          safeDiv(
-            Number(row?.prevAiApps ?? 0),
-            Number(row?.prevTotal ?? 0),
-          ).toFixed(1),
-        ),
-      },
+      current: period(
+        row?.currentTotal,
+        row?.currentHired,
+        row?.currentOffersAccepted,
+        row?.currentOffersResolved,
+        row?.currentAvgTime,
+        row?.currentAiApps,
+      ),
+      previous: period(
+        row?.prevTotal,
+        row?.prevHired,
+        row?.prevOffersAccepted,
+        row?.prevOffersResolved,
+        row?.prevAvgTime,
+        row?.prevAiApps,
+      ),
       meta: {
-        daysInRange: diffDays,
-        previousPeriodStart: prevFrom.split("T")[0],
+        daysInRange: daysBetween(range.from, range.to),
+        previousPeriodStart: prev.from,
+        previousPeriodEnd: prev.to,
       },
     };
   }
 
   async getFunnel(
-    from: string,
-    to: string,
+    range: AnalyticsRange,
     user: JwtPayload,
   ): Promise<FunnelResult[]> {
-    const rows = await this.analyticsRepository.getRawFunnel(from, to, user);
-
-    const STAGE_MAPPING: Record<string, string> = {
-      new: "New",
-      screening: "Screening",
-      pre_interview: "Pre-Interview",
-      technical_interview: "Technical Interview",
-      offer: "Offer",
-      hired: "Hired",
-    };
-    const STAGE_ORDER = Object.keys(STAGE_MAPPING);
-
-    const map = new Map<string, { count: number; avgDays: number }>(
-      rows.map((r) => [
-        String(r.stage).toLowerCase(),
-        { count: Number(r.count), avgDays: Number(r.avgDays) },
-      ]),
-    );
+    const rows = await this.analyticsRepository.getRawFunnel(range, user);
+    const map = new Map(rows.map((r) => [String(r.stage).toLowerCase(), r]));
     let prevCount = 0;
 
     return STAGE_ORDER.map((stageKey, index) => {
-      const row = map.get(stageKey) || { count: 0, avgDays: 0 };
-      let conversionRate = 0;
-      if (index === 0) {
-        conversionRate = 100;
-      } else {
-        conversionRate = prevCount === 0 ? 0 : (row.count / prevCount) * 100;
-      }
-      prevCount = row.count;
+      const row = map.get(stageKey);
+      const count = toNumber(row?.count);
+      const conversionRate =
+        index === 0 ? 100 : prevCount === 0 ? 0 : (count / prevCount) * 100;
+      prevCount = count;
       return {
-        stage: STAGE_MAPPING[stageKey],
-        count: row.count,
-        conversionRate: parseFloat(conversionRate.toFixed(1)),
-        avgDays: parseFloat(row.avgDays.toFixed(1)),
+        stage: STAGE_LABELS[stageKey],
+        count,
+        conversionRate: round1(conversionRate),
+        avgDays: toDaysOrNull(row?.avgDays),
       };
     });
   }
 
   async getSources(
-    from: string,
-    to: string,
+    range: AnalyticsRange,
     user: JwtPayload,
   ): Promise<SourceResult[]> {
-    const rows = await this.analyticsRepository.getRawSources(from, to, user);
+    const rows = await this.analyticsRepository.getRawSources(range, user);
     return rows.map((r) => ({
       source: r.source,
       total: Number(r.total ?? 0),
@@ -150,47 +157,24 @@ export class AnalyticsService {
   }
 
   async getTimeInStage(
-    from: string,
-    to: string,
+    range: AnalyticsRange,
     user: JwtPayload,
   ): Promise<TimeInStageResult[]> {
-    const rows = await this.analyticsRepository.getRawTimeInStage(
-      from,
-      to,
-      user,
-    );
+    const rows = await this.analyticsRepository.getRawTimeInStage(range, user);
+    const map = new Map(rows.map((r) => [String(r.stage).toLowerCase(), r]));
 
-    const STAGE_MAPPING: Record<string, string> = {
-      new: "New",
-      screening: "Screening",
-      pre_interview: "Pre-Interview",
-      technical_interview: "Technical Interview",
-      offer: "Offer",
-      hired: "Hired",
-    };
-    const STAGE_ORDER = Object.keys(STAGE_MAPPING);
-
-    const map = new Map<string, { avgDays: string | number | null }>(
-      rows.map((r) => [String(r.stage).toLowerCase(), r]),
-    );
-
-    return STAGE_ORDER.map((stageKey) => {
-      const row = map.get(stageKey);
-      return {
-        stage: STAGE_MAPPING[stageKey],
-        avgDays: row?.avgDays ? parseFloat(Number(row.avgDays).toFixed(1)) : 0,
-      };
-    });
+    return STAGE_ORDER.map((stageKey) => ({
+      stage: STAGE_LABELS[stageKey],
+      avgDays: toDaysOrNull(map.get(stageKey)?.avgDays),
+    }));
   }
 
   async getRejectionReasons(
-    from: string,
-    to: string,
+    range: AnalyticsRange,
     user: JwtPayload,
   ): Promise<RejectionReasonResult[]> {
     const rows = await this.analyticsRepository.getRawRejectionReasons(
-      from,
-      to,
+      range,
       user,
     );
     return rows.map((r) => ({
@@ -200,13 +184,11 @@ export class AnalyticsService {
   }
 
   async getJobsPerformance(
-    from: string,
-    to: string,
+    range: AnalyticsRange,
     user: JwtPayload,
   ): Promise<JobPerformanceResult[]> {
     const rows = await this.analyticsRepository.getRawJobsPerformance(
-      from,
-      to,
+      range,
       user,
     );
     return rows.map((r) => ({
@@ -216,18 +198,16 @@ export class AnalyticsService {
       inPipeline: Number(r.inPipeline ?? 0),
       hired: Number(r.hired ?? 0),
       daysOpen: Number(r.daysOpen ?? 0) || 0,
-      timeToHire: Number(r.timeToHire ?? 0) || 0,
+      timeToHire: toDaysOrNull(r.timeToHire),
     }));
   }
 
   async getRecruitmentCostsAnalytics(
-    from: string,
-    to: string,
+    range: AnalyticsRange,
     user: JwtPayload,
   ): Promise<RecruitmentCostsAnalyticsResult> {
     const rows = await this.analyticsRepository.getRawRecruitmentCostsAnalytics(
-      from,
-      to,
+      range,
       user,
     );
     const row = rows[0];
@@ -261,36 +241,49 @@ export class AnalyticsService {
     const rawResult = await this.analyticsRepository.getRawDashboardStats(user);
     const row = rawResult[0];
 
-    const formatTrend = (value: number, unit: string = "") => {
-      if (value === 0) return "No change";
-      const sign = value > 0 ? "↑" : "↓";
-      return `${sign} ${Math.abs(value)}${unit}`;
-    };
+    const openedLastMonth = row?.openedLastMonth ?? 0;
+    const newSinceYesterday = row?.newSinceYesterday ?? 0;
+    const pendingActions =
+      user.role === UserRole.HIRING_MANAGER
+        ? (row?.hmPendingActions ?? 0)
+        : user.role === UserRole.RECRUITER
+          ? (row?.recruiterPendingActions ?? 0)
+          : (row?.adminPendingActions ?? 0);
+    const pendingScope =
+      user.role === UserRole.HIRING_MANAGER
+        ? "Draft requests and jobs awaiting approval"
+        : "Draft jobs, requests in review and new applications";
 
     const allStats = [
       {
         title: "OPEN POSITIONS",
         value: String(row?.openPositionsCount ?? 0),
-        desc: `${formatTrend(row?.openPositionsDiff ?? 0)} since last month`,
-        color: (row?.openPositionsDiff ?? 0) >= 0 ? "green" : "red",
+        desc:
+          openedLastMonth > 0
+            ? `↑ ${openedLastMonth} opened in the last month`
+            : "None opened in the last month",
+        color: openedLastMonth > 0 ? "green" : "gray",
       },
       {
         title: "NEW APPLICATIONS",
         value: String(row?.newApplicationsCount ?? 0),
-        desc: `${formatTrend(row?.newApplicationsDiff ?? 0)} since yesterday`,
-        color: (row?.newApplicationsDiff ?? 0) >= 0 ? "green" : "red",
+        desc:
+          newSinceYesterday > 0
+            ? `↑ ${newSinceYesterday} since yesterday`
+            : "None since yesterday",
+        color: newSinceYesterday > 0 ? "green" : "gray",
       },
       {
         title: "IN PIPELINE",
         value: String(row?.inPipelineCount ?? 0),
-        desc: `${(row?.pipelineConversionDiff ?? 0) >= 0 ? "↑" : "↓"} ${Math.abs(row?.pipelineConversionDiff ?? 0)}% conversion`,
-        color: (row?.pipelineConversionDiff ?? 0) >= 0 ? "green" : "red",
+        desc: "Past the New stage, on active jobs",
+        color: "gray",
       },
       {
         title: "PENDING ACTIONS",
-        value: String(row?.pendingActionsCount ?? 0),
-        desc: "No change awaiting",
-        color: (row?.pendingActionsCount ?? 0) > 0 ? "red" : "green",
+        value: String(pendingActions),
+        desc: pendingActions > 0 ? pendingScope : "Nothing is waiting",
+        color: pendingActions > 0 ? "red" : "green",
       },
     ];
 
@@ -314,37 +307,38 @@ export class AnalyticsService {
   }
 
   async exportCsv(
-    from: string,
-    to: string,
+    range: AnalyticsRange,
     user: JwtPayload,
     res: Response,
   ): Promise<void> {
-    const filename = `hireflow-analytics-${from.split("T")[0]}.csv`;
-    const displayFrom = from.split("T")[0];
-    const displayTo = to.split("T")[0];
+    const filename = `hireflow-analytics-${range.from}.csv`;
+    // ASCII only: the file has no BOM, so Excel would garble a "—".
+    const orNa = (value: number | null, suffix = "") =>
+      value == null ? "N/A" : `${value}${suffix}`;
 
     res.setHeader("Content-Type", "text/csv");
     res.setHeader("Content-Disposition", `attachment; filename=${filename}`);
 
-    const metrics = await this.getMetrics(from, to, user);
-    const jobs = await this.getJobsPerformance(from, to, user);
-    const sources = await this.getSources(from, to, user);
+    const metrics = await this.getMetrics(range, user);
+    const jobs = await this.getJobsPerformance(range, user);
+    const sources = await this.getSources(range, user);
 
     const csvContent =
-      `HIREFLOW RECRUITMENT ANALYTICS REPORT (${displayFrom} to ${displayTo})\n` +
+      `"HIREFLOW RECRUITMENT ANALYTICS REPORT (${range.from} to ${range.to}, ${range.tz})"\n` +
       `Generated by: ${user.email} (Role: ${user.role})\n\n` +
       `SUMMARY METRICS\n` +
       `Metric,Current Period,Previous Period\n` +
       `Total Applications,${metrics.current.totalApplications},${metrics.previous.totalApplications}\n` +
-      `Average Time To Hire,${metrics.current.avgTimeToHire} days,${metrics.previous.avgTimeToHire} days\n` +
-      `Offer Acceptance Rate,${metrics.current.offerAcceptanceRate}%,${metrics.previous.offerAcceptanceRate}%\n` +
-      `AI Coverage,${metrics.current.aiCoverage}%,${metrics.previous.aiCoverage}%\n\n` +
+      `Hires,${metrics.current.hires},${metrics.previous.hires}\n` +
+      `Average Time To Hire,${orNa(metrics.current.avgTimeToHire, " days")},${orNa(metrics.previous.avgTimeToHire, " days")}\n` +
+      `Offer Acceptance Rate,${orNa(metrics.current.offerAcceptanceRate, "%")},${orNa(metrics.previous.offerAcceptanceRate, "%")}\n` +
+      `AI Coverage,${orNa(metrics.current.aiCoverage, "%")},${orNa(metrics.previous.aiCoverage, "%")}\n\n` +
       `PER-JOB BREAKDOWN\n` +
       `Job Title,Total Applications,In Pipeline,Hired,Days Open,Time To Hire (Days)\n` +
       jobs
         .map(
           (j: JobPerformanceResult) =>
-            `"${j.title}",${j.totalApps},${j.inPipeline},${j.hired},${j.daysOpen.toFixed(1)},${j.timeToHire.toFixed(1)}`,
+            `"${j.title}",${j.totalApps},${j.inPipeline},${j.hired},${j.daysOpen.toFixed(1)},${j.timeToHire == null ? "N/A" : j.timeToHire.toFixed(1)}`,
         )
         .join("\n") +
       `\n\n` +
