@@ -62,7 +62,7 @@ const AnalyticsPage = () => {
   const initialFrom = searchParams.get("from");
   const initialTo = searchParams.get("to");
 
-  const defaultFrom = dayjs().subtract(30, "days").toDate();
+  const defaultFrom = dayjs().subtract(29, "days").toDate();
   const defaultTo = dayjs().toDate();
 
   const [selectedFrom, setSelectedFrom] = useState(
@@ -132,9 +132,8 @@ const AnalyticsPage = () => {
     user?.role === "admin" || user?.role === "recruiter";
 
   const currentFrom = dayjs(selectedFrom).format("YYYY-MM-DD");
-  const currentTo = dayjs(selectedTo)
-    .endOf("day")
-    .format("YYYY-MM-DDTHH:mm:ss");
+  // Calendar days, both inclusive; AnalyticsService adds the viewer's time zone.
+  const currentTo = dayjs(selectedTo).format("YYYY-MM-DD");
 
   const handleExportCsv = async () => {
     setIsExporting(true);

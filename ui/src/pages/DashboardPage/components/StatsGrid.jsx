@@ -1,5 +1,9 @@
 import { Card, SimpleGrid, Text } from "@mantine/core";
 
+// `color` from the API: green = good news, red = needs attention, anything
+// else (e.g. "gray") = neutral information.
+const STAT_COLORS = { green: "green.6", red: "red.6" };
+
 export function StatsGrid({ data, isManager, isAdmin }) {
   if (!data || !Array.isArray(data)) {
     console.warn("StatsGrid: data is not an array", data);
@@ -29,11 +33,7 @@ export function StatsGrid({ data, isManager, isAdmin }) {
           <Text size="xl" fw={700} my={4} style={{ fontSize: "28px" }}>
             {stat?.value}
           </Text>
-          <Text
-            size="xs"
-            c={stat?.color === "green" ? "green.6" : "red.6"}
-            fw={500}
-          >
+          <Text size="xs" c={STAT_COLORS[stat?.color] ?? "dimmed"} fw={500}>
             {stat?.desc}
           </Text>
         </Card>

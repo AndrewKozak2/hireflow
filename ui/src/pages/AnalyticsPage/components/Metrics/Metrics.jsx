@@ -3,58 +3,21 @@ import { SimpleGrid } from "@mantine/core";
 import { AnalyticsService } from "../../../../services/AnalyticsService";
 import { KeyMetricCard } from "./KeyMetricCard";
 import { KeyMetricSkeleton } from "./KeyMetricSkeleton";
-
-function getTrend(current, previous) {
-  if (current == null && previous == null) {
-    return null;
-  }
-
-  if (previous === 0) {
-    return "New";
-  }
-
-  if (current == null || previous == null) {
-    return null;
-  }
-
-  return ((current - previous) / previous) * 100;
-}
-
-function formatTrend(trend) {
-  if (trend == null) {
-    return null;
-  }
-
-  if (trend === "New") {
-    return "New";
-  }
-
-  return `${Math.abs(trend).toFixed(0)}% vs prev`;
-}
-
-function getTimeToHireTrendLabel(current, previous) {
-  if (current == null && previous == null) {
-    return null;
-  }
-
-  if (previous === 0) {
-    return "New";
-  }
-
-  if (current == null || previous == null) {
-    return null;
-  }
-
-  const daysDifference = Math.round(Math.abs(current - previous));
-  return `${daysDifference}d ${current <= previous ? "faster" : "slower"}`;
-}
+import {
+  formatPointsTrend,
+  formatTrend,
+  getPointsTrend,
+  getTimeToHireTrendLabel,
+  getTrend,
+} from "./metricTrends";
 
 function buildMetricCards(data) {
-  const timeToHireTrend = getTrend(
+  // Difference in days: its sign drives the arrow, the label says how many.
+  const timeToHireTrend = getPointsTrend(
     data.current.avgTimeToHire,
     data.previous.avgTimeToHire,
   );
-  const acceptanceTrend = getTrend(
+  const acceptanceTrend = getPointsTrend(
     data.current.offerAcceptanceRate,
     data.previous.offerAcceptanceRate,
   );
@@ -62,7 +25,7 @@ function buildMetricCards(data) {
     data.current.totalApplications,
     data.previous.totalApplications,
   );
-  const aiCoverageTrend = getTrend(
+  const aiCoverageTrend = getPointsTrend(
     data.current.aiCoverage,
     data.previous.aiCoverage,
   );
@@ -90,7 +53,7 @@ function buildMetricCards(data) {
           ? "—"
           : `${data.current.offerAcceptanceRate}%`,
       trend: acceptanceTrend,
-      trendLabel: formatTrend(acceptanceTrend),
+      trendLabel: formatPointsTrend(acceptanceTrend),
       positiveDirection: "up",
     },
     {
@@ -110,7 +73,7 @@ function buildMetricCards(data) {
       value:
         data.current.aiCoverage == null ? "—" : `${data.current.aiCoverage}%`,
       trend: aiCoverageTrend,
-      trendLabel: formatTrend(aiCoverageTrend),
+      trendLabel: formatPointsTrend(aiCoverageTrend),
       positiveDirection: "up",
     },
   ];

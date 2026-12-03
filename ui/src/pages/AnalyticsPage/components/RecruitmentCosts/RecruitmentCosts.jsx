@@ -47,11 +47,10 @@ export function RecruitmentCosts({ from, to }) {
     );
   }
 
+  // The API returns totalCost 0 (never null) when nothing was spent.
   const isEmpty =
     !data ||
-    (data.totalCost == null &&
-      !data.byCategory?.length &&
-      !data.bySource?.length);
+    (!data.totalCost && !data.byCategory?.length && !data.bySource?.length);
 
   if (isEmpty) {
     return (

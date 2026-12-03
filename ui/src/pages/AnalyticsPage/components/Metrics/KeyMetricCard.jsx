@@ -1,17 +1,22 @@
 import { useState } from "react";
 import { Card, Group, Text, Title, useMantineTheme } from "@mantine/core";
 import { IconArrowDown, IconArrowUp } from "@tabler/icons-react";
+import { isFlatTrend } from "./metricTrends";
 
 export function KeyMetricCard({ metric }) {
   const theme = useMantineTheme();
   const [isHovered, setIsHovered] = useState(false);
   const isNew = metric.trend === "New";
+  const isFlat = isFlatTrend(metric.trend);
   const isTrendDown = typeof metric.trend === "number" && metric.trend < 0;
   const TrendIcon = isTrendDown ? IconArrowDown : IconArrowUp;
   const isPositiveTrend =
     metric.positiveDirection === (isTrendDown ? "down" : "up");
-  const trendColor =
-    isPositiveTrend || isNew ? theme.colors.success[7] : theme.colors.danger[7];
+  const trendColor = isFlat
+    ? theme.colors.gray[6]
+    : isPositiveTrend || isNew
+      ? theme.colors.success[7]
+      : theme.colors.danger[7];
 
   return (
     <Card
@@ -43,7 +48,7 @@ export function KeyMetricCard({ metric }) {
 
       {metric.trendLabel ? (
         <Group gap={5} mt={10} c={trendColor}>
-          {!isNew ? <TrendIcon size={16} stroke={1.8} /> : null}
+          {!isNew && !isFlat ? <TrendIcon size={16} stroke={1.8} /> : null}
           <Text size="sm" fw={500}>
             {metric.trendLabel}
           </Text>
