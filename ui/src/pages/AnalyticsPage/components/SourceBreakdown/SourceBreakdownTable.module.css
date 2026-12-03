@@ -10,3 +10,18 @@
 .activeRow :global(td) {
   background: rgb(213, 217, 238);
 }
+
+.sourceCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  color: var(--mantine-color-gray-9);
+}
+
+.sourceDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}

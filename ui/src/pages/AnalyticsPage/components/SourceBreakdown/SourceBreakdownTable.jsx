@@ -23,12 +23,13 @@ export const SourceBreakdownTable = ({
           const rawValue = cell.getValue();
 
           return (
-            <span
-              style={{
-                color: getSourceColor(formatSourceName(rawValue)),
-                fontWeight: 500,
-              }}
-            >
+            <span className={styles.sourceCell}>
+              <span
+                className={styles.sourceDot}
+                style={{
+                  background: getSourceColor(formatSourceName(rawValue)),
+                }}
+              />
               {formatSourceName(rawValue)}
             </span>
           );
@@ -39,6 +40,7 @@ export const SourceBreakdownTable = ({
       {
         accessorKey: "conversionRate",
         header: "Conv.",
+        Cell: ({ cell }) => `${cell.getValue()}%`,
       },
     ],
     [],
@@ -71,26 +73,30 @@ export const SourceBreakdownTable = ({
         textTransform: "uppercase",
         color: "#868e96",
         fontSize: "12px",
-        padding: "12px 16px",
+        padding: "10px 8px",
         width: "auto",
+        whiteSpace: "nowrap",
+        minWidth: 0,
       },
     },
 
     mantineTableBodyCellProps: {
       style: {
-        padding: "14px 16px",
+        padding: "10px 8px",
         cursor: "pointer",
         width: "auto",
+        whiteSpace: "nowrap",
+        minWidth: 0,
       },
     },
 
     mantineTableProps: {
       className: clsx(styles.table),
       highlightOnHover: false,
-      withColumnBorders: true,
+      withColumnBorders: false,
       withRowBorders: true,
-      withTableBorder: true,
-      style: { width: "100%", tableLayout: "fixed" },
+      withTableBorder: false,
+      style: { width: "100%" },
     },
 
     mantineTableContainerProps: {

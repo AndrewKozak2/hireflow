@@ -8,12 +8,14 @@ export const getSourceColor = (source) => {
       return "#4f46e5";
     case "Manual":
       return "#9ca3af";
-    case "Talent Pool":
-      return "#a855f7";
     case "Referral":
       return "#de941c";
+    case "Email":
+      return "#14b8a6";
     default:
-      return "#111827";
+      // Unknown sources get a mid slate, not near-black: a donut with one
+      // unknown source used to render as a solid black ring.
+      return "#64748b";
   }
 };
 
@@ -21,7 +23,6 @@ export const formatSourceName = (source) => {
   if (!source) return "";
   if (source.toLowerCase() === "dou") return "DOU";
   if (source.toLowerCase() === "linkedin") return "LinkedIn";
-  if (source.toLowerCase() === "talent_pool") return "Talent Pool";
 
   const formatted = source.split("_").join(" ");
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);

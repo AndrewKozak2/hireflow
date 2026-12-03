@@ -1,49 +1,52 @@
 .wrapperDonut {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  height: 100%;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
 }
-.wrapperToolTip {
-  padding: 6px 8px;
+
+.centerLabel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 1.2;
+}
+
+.centerName {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 12px;
-  background: white;
-  border: 1px solid #eee;
-  border-radius: 6px;
-  min-width: 140px;
+  font-weight: 500;
+  color: var(--mantine-color-gray-7);
+  /* Sources from e-mail rules are free text; keep the name inside the hole. */
+  max-width: 100px;
 }
-.wrapperForDotAndNameToolTip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+
+.centerNameText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.dotInToolTip {
-  width: 8px;
-  height: 8px;
+
+.centerDot {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
+  flex-shrink: 0;
 }
 
-.wrapperForLegend {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  height: 100%;
+.centerValue {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--mantine-color-gray-9);
 }
 
-.wrapperForOneItemInLegend {
-  display: flex;
-  justify-content: space-between;
-  cursor: pointer;
-}
-
-.wrapperInItemLegendDotAndName {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.dotInLegendItem {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+.centerCaption {
+  font-size: 12px;
+  color: var(--mantine-color-gray-6);
 }
