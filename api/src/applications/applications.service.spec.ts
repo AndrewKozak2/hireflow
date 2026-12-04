@@ -1,4 +1,10 @@
-import { Logger, UnprocessableEntityException } from "@nestjs/common";
+import {
+  Logger,
+  NotFoundException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
+import { UserRole } from "../auth/enums/userRole.enum";
+import { JwtPayload } from "../auth/interfaces/jwt-payload.interface";
 import { Test, TestingModule } from "@nestjs/testing";
 import { getRepositoryToken } from "@nestjs/typeorm";
 import * as mammoth from "mammoth";
@@ -277,5 +283,59 @@ describe("ApplicationsService", () => {
       expect(mockStorageService.download).not.toHaveBeenCalled();
       expect(mockLlmClientService.runTask).not.toHaveBeenCalled();
     });
+  });
+
+  describe("findOneForUser", () => {
+    const managedApplication = {
+      id: "application-1",
+      job: { hiringManagerId: "hm-1" },
+    } as unknown as Application;
+    const user = (role: UserRole, sub: string) =>
+      ({ role, sub }) as unknown as JwtPayload;
+
+    beforeEach(() => {
+      jest.spyOn(service, "findOne").mockResolvedValue(managedApplication);
+    });
+
+    it("gives a hiring manager an application for a job they manage", async () => {
+      await expect(
+        service.findOneForUser(
+          "application-1",
+          user(UserRole.HIRING_MANAGER, "hm-1"),
+        ),
+      ).resolves.toBe(managedApplication);
+    });
+
+    it("hides an application for another manager's job behind a 404", async () => {
+      await expect(
+        service.findOneForUser(
+          "application-1",
+          user(UserRole.HIRING_MANAGER, "hm-2"),
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it("hides an application without a job from a hiring manager", async () => {
+      jest.spyOn(service, "findOne").mockResolvedValue({
+        id: "application-2",
+        job: null,
+      } as unknown as Application);
+
+      await expect(
+        service.findOneForUser(
+          "application-2",
+          user(UserRole.HIRING_MANAGER, "hm-1"),
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it.each([UserRole.ADMIN, UserRole.RECRUITER])(
+      "lets %s open any application",
+      async (role) => {
+        await expect(
+          service.findOneForUser("application-1", user(role, "someone")),
+        ).resolves.toBe(managedApplication);
+      },
+    );
   });
 });

@@ -208,8 +208,11 @@ export class ApplicationsController {
   @ApiResponse({ status: 401, description: "Unauthorized" })
   @ApiResponse({ status: 403, description: "Forbidden" })
   @ApiResponse({ status: 404, description: "Not Found" })
-  findOne(@Param("id", ParseUUIDPipe) id: string) {
-    return this.applicationsService.findOne(id);
+  findOne(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.applicationsService.findOneForUser(id, user);
   }
 
   @Patch(":id")
@@ -398,11 +401,12 @@ export class ApplicationsController {
   @ApiResponse({ status: 401, description: "Unauthorized" })
   @ApiResponse({ status: 403, description: "Forbidden" })
   @ApiResponse({ status: 404, description: "Not Found" })
-  addComment(
+  async addComment(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: CreateCommentDto,
     @CurrentUser() user: JwtPayload,
   ) {
+    await this.applicationsService.findOneForUser(id, user);
     return this.applicationsService.addComment(id, dto, user.sub);
   }
 
@@ -469,6 +473,7 @@ export class ApplicationsController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: JwtPayload,
   ) {
+    await this.applicationsService.findOneForUser(id, user);
     return this.applicationsService.generateAiScoreCard(id, user.sub);
   }
 }

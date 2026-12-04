@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Group, Stack, ScrollArea, Box, Skeleton, Alert } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconInfoCircle } from "@tabler/icons-react";
@@ -16,6 +16,7 @@ import { PipelineColumn } from "./PipelineColumn.jsx";
 import { ApplicationCard } from "./ApplicationCard.jsx";
 import { RejectionModal } from "./RejectionModal.jsx";
 import { HireConfirmationModal } from "./HireConfirmationModal.jsx";
+import { PipelineMinimap } from "./PipelineMinimap.jsx";
 
 import {
   STAGES,
@@ -35,6 +36,7 @@ export function PipelineTab({
   const [activeId, setActiveId] = useState(null);
   const [rejectionData, setRejectionData] = useState(null);
   const [hireData, setHireData] = useState(null);
+  const viewportRef = useRef(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -149,8 +151,17 @@ export function PipelineTab({
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        <ScrollArea offsetScrollbars>
-          <Group align="flex-start" wrap="nowrap" gap="md" pb="xl">
+        <Group justify="flex-end" mb="xs" mih={0}>
+          <PipelineMinimap
+            viewportRef={viewportRef}
+            layoutKey={JSON.stringify({
+              collapsedColumns,
+              counts: STAGES.map((s) => groupedApplications[s.id]?.length || 0),
+            })}
+          />
+        </Group>
+        <ScrollArea offsetScrollbars viewportRef={viewportRef}>
+          <Group align="flex-start" wrap="nowrap" gap="sm" pb="xl">
             {STAGES.map((stage) => (
               <PipelineColumn
                 key={stage.id}
