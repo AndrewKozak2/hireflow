@@ -1,0 +1,56 @@
+/* The scroll area reaches into the card's right padding, so the scrollbar sits
+   near the card edge and the rows keep their full width and spacing. */
+.wrapper {
+  position: relative;
+  margin-right: calc(var(--mantine-spacing-lg) * -1 + 4px);
+}
+
+/* Mantine draws the scrollbar over the content, so this padding is the bar's
+   width (10px) plus a 20px gap between the rows and the bar. */
+.content {
+  padding-right: 30px;
+}
+
+/* A soft fade at the bottom hints that the list continues; hidden at the end. */
+.wrapper::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 16px;
+  bottom: 0;
+  height: 40px;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0),
+    var(--mantine-color-body)
+  );
+  transition: opacity 150ms ease;
+}
+
+.wrapper[data-at-bottom="true"]::after {
+  opacity: 0;
+}
+
+/* Slim brand-coloured thumb on a faint track; it widens on hover. */
+.scrollbar {
+  padding: 3px;
+  border-radius: 999px;
+  background-color: var(--mantine-color-indigo-0);
+  transition: padding 150ms ease;
+}
+
+.scrollbar:hover {
+  padding: 1px;
+  background-color: var(--mantine-color-indigo-0);
+}
+
+.thumb {
+  border-radius: 999px;
+  background-color: var(--mantine-color-indigo-3);
+  transition: background-color 150ms ease;
+}
+
+.scrollbar:hover .thumb {
+  background-color: var(--mantine-color-indigo-5);
+}

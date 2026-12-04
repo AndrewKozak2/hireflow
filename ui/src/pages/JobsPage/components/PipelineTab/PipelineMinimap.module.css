@@ -1,0 +1,30 @@
+.map {
+  position: relative;
+  flex-shrink: 0;
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-white);
+  box-shadow: var(--mantine-shadow-sm);
+  border: 1px solid var(--mantine-color-gray-2);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.column {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  border-radius: 3px;
+  background: var(--mantine-color-gray-2);
+}
+
+.frame {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border: 2px solid var(--mantine-color-blue-6);
+  border-radius: 6px;
+  background: rgba(34, 139, 230, 0.06);
+  transition: left 60ms linear;
+  pointer-events: none;
+}

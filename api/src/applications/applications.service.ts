@@ -232,6 +232,22 @@ export class ApplicationsService {
     return application;
   }
 
+  /**
+   * findOne for a request made by a user. A hiring manager sees only
+   * applications for jobs they manage, the same rule as in findAll; for any
+   * other application they get the same 404 as for one that does not exist.
+   */
+  async findOneForUser(id: string, user: JwtPayload): Promise<Application> {
+    const application = await this.findOne(id);
+    if (
+      user.role === UserRole.HIRING_MANAGER &&
+      application.job?.hiringManagerId !== user.sub
+    ) {
+      throw new NotFoundException(`Application with ID ${id} not found`);
+    }
+    return application;
+  }
+
   async update(id: string, dto: UpdateApplicationDto): Promise<Application> {
     await this.findOne(id);
 
@@ -866,11 +882,15 @@ export class ApplicationsService {
       }
     }
 
-    if (
-      user.role === UserRole.HIRING_MANAGER &&
-      application.job?.hiringManagerId === user.sub
-    ) {
-      return;
+    if (user.role === UserRole.HIRING_MANAGER) {
+      if (application.job?.hiringManagerId === user.sub) {
+        return;
+      }
+      // Same answer as findOneForUser: another manager's application looks
+      // like one that does not exist.
+      throw new NotFoundException(
+        `Application with ID ${application.id} not found`,
+      );
     }
 
     throw new ForbiddenException(

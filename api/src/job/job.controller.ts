@@ -84,6 +84,7 @@ export class JobController {
   }
 
   @Post()
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
   @ApiOperation({ summary: "Create a new job" })
   @ApiCreatedResponse({
     description: "Job created successfully.",
@@ -98,6 +99,7 @@ export class JobController {
   }
 
   @Put(":id")
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
   @ApiOperation({ summary: "Update a job" })
   @ApiParam({ name: "id", description: "The ID of the job to update" })
   @ApiOkResponse({
@@ -113,6 +115,7 @@ export class JobController {
   }
 
   @Delete(":id")
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
   @ApiOperation({ summary: "Delete a job" })
   @ApiParam({ name: "id", description: "The ID of the job to delete" })
   @ApiNoContentResponse({ description: "Job deleted successfully." })
@@ -126,6 +129,7 @@ export class JobController {
   }
 
   @Put(":id/status")
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
   @ApiOperation({ summary: "Update job status" })
   @ApiParam({ name: "id", description: "The ID of the job" })
   @ApiBody({
@@ -161,6 +165,7 @@ export class JobController {
   }
 
   @Patch(":id/close")
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
   @ApiOperation({ summary: "Close a job" })
   @ApiParam({ name: "id", description: "The ID of the job to close" })
   @ApiOkResponse({

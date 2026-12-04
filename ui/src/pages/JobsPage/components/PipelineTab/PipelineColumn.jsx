@@ -33,9 +33,11 @@ export function PipelineColumn({
   if (isCollapsed) {
     return (
       <Paper
+        data-pipeline-column
         withBorder
         p="xs"
         w={50}
+        miw={50}
         h={600}
         style={{
           display: "flex",
@@ -67,9 +69,15 @@ export function PipelineColumn({
   return (
     <Box
       ref={setNodeRef}
-      w={280}
+      data-pipeline-column
       mih={600}
       style={{
+        // Columns share the width on wide screens but never get narrower than
+        // 230px; on smaller screens the board scrolls sideways and the
+        // minimap above it shows where you are.
+        flex: "1 0 230px",
+        minWidth: 230,
+        maxWidth: 300,
         borderRadius: theme.radius.md,
         backgroundColor: isOver ? theme.colors.blue[0] : theme.colors.gray[0],
         transition: "background-color 0.2s ease",
@@ -79,9 +87,10 @@ export function PipelineColumn({
       }}
     >
       <Paper
-        p="sm"
+        px="sm"
+        py="xs"
         withBorder
-        mb="md"
+        mb="xs"
         radius="md"
         style={{
           backgroundColor: theme.white,
@@ -103,7 +112,7 @@ export function PipelineColumn({
         </Group>
       </Paper>
 
-      <Stack gap="sm" p="xs">
+      <Stack gap="xs" p={6}>
         {applications.length > 0 ? (
           applications.map((app) => (
             <ApplicationCard
