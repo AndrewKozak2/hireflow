@@ -24,6 +24,7 @@ import { JobsService } from "../../../../services/JobsService";
 import { useInfiniteScroll } from "../../../../hooks/useInfiniteScroll";
 import { assignJobAndRunScreening } from "../../utils/assignJobAndRunScreening";
 import { useJobSuggestions } from "../../../../hooks/useJobSuggestions";
+import { getNextStage } from "../../../../utils/stageRules";
 import {
   buildAssignJobOptions,
   suggestionHint,
@@ -153,9 +154,7 @@ export const ApplicationsTable = ({
       );
 
       try {
-        await ApplicationsService.updateApplication(applicationId, {
-          stage: "screening",
-        });
+        await ApplicationsService.changeStage(applicationId, "screening");
         if (onDataChange) onDataChange();
       } catch (error) {
         console.error(
@@ -163,6 +162,11 @@ export const ApplicationsTable = ({
           error,
         );
         setData(previousData);
+        notifications.show({
+          color: "red",
+          title: "Couldn't move the application",
+          message: error?.response?.data?.message || "Try again in a moment.",
+        });
       }
     },
     [data, onDataChange],
@@ -354,6 +358,16 @@ export const ApplicationsTable = ({
           const jobTitle = row.original.job?.title;
           const applicationId = row.original.id;
 
+          // A job is assigned only while the application is in New (the API
+          // refuses it later), so other rows without a job just say so.
+          if (!jobTitle && row.original.stage !== "new") {
+            return (
+              <Text size="sm" c="dimmed">
+                Unassigned
+              </Text>
+            );
+          }
+
           if (!jobTitle) {
             const suggestion = jobSuggestions[applicationId];
             const hint = suggestionHint(suggestion);
@@ -505,8 +519,9 @@ export const ApplicationsTable = ({
         header: "Actions",
         Cell: ({ row }) => {
           const applicationId = row.original.id;
-          const currentStage = (row.original.stage || "").toLowerCase();
-          const canMoveToScreening = currentStage === "new";
+          // Only an application with a job (and the job open) moves on.
+          const canMoveToScreening = getNextStage(row.original) === "screening";
+          const needsJob = !row.original.jobId && row.original.stage === "new";
           return (
             <Group gap="xs" wrap="nowrap" justify="flex-end">
               {canMoveToScreening && (
@@ -517,6 +532,11 @@ export const ApplicationsTable = ({
                 >
                   Move to Screening
                 </Button>
+              )}
+              {needsJob && (
+                <Text size="xs" c="dimmed">
+                  Assign a job first
+                </Text>
               )}
               <Button
                 variant="default"

@@ -20,7 +20,12 @@ import { optionBadge, suggestionReason } from "../../utils/jobSuggestions";
  * runs AI screening for that job, like "Assign job" in the applications table.
  */
 export function PossibleJobsCard({ application, onRefresh }) {
-  const isUnassigned = Boolean(application?.id) && !application?.jobId;
+  // A job is assigned only while the application is in New (the API refuses
+  // it later).
+  const isUnassigned =
+    Boolean(application?.id) &&
+    !application?.jobId &&
+    application?.stage === "new";
   const suggestions = useJobSuggestions(isUnassigned ? [application.id] : []);
   const suggestion = isUnassigned ? suggestions[application.id] : null;
   const [assigningJobId, setAssigningJobId] = useState(null);

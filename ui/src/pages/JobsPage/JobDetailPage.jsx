@@ -367,7 +367,10 @@ export default function JobDetailPage() {
         <Tabs.Panel value="pipeline">
           <PipelineTab
             jobId={id}
-            isPipelineLocked={job.status === JOB_STATUSES.CLOSED}
+            isPipelineLocked={[
+              JOB_STATUSES.CLOSED,
+              JOB_STATUSES.PAUSED,
+            ].includes(job.status)}
             collapsedColumns={collapsedColumns}
             onToggleColumn={handleToggleColumn}
             groupedApplications={groupedApplications}
