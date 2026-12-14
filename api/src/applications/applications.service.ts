@@ -15,6 +15,12 @@ import { ApplicationQueryDto } from "./dto/application-query.dto";
 import { UpdateApplicationDto } from "./dto/update-application.dto";
 import { ApplicationStage } from "./enums/application-stage.enum";
 import { ChangeStageDto } from "./dto/change-stage.dto";
+import { Job } from "../job/entities/job.entity";
+import { JobStatus } from "../job/enums/job-status.enum";
+import {
+  findStageBeforeRejection,
+  getStageTransitionError,
+} from "./application-stage-rules";
 import { ApplicationEvent } from "./entities/application-event.entity";
 import { ScoreCard } from "./entities/score-card.entity";
 import { ApplicationEventType } from "./enums/application-event-type.enum";
@@ -249,7 +255,17 @@ export class ApplicationsService {
   }
 
   async update(id: string, dto: UpdateApplicationDto): Promise<Application> {
-    await this.findOne(id);
+    const current = await this.findOne(id);
+    if (dto.stage !== undefined && dto.stage !== current.stage) {
+      // Stage changes go through changeStage, which checks the stage rules
+      // and records the change in the history.
+      throw new BadRequestException(
+        "Use PATCH /applications/:id/stage to change the stage",
+      );
+    }
+    if (dto.jobId !== undefined && dto.jobId !== current.jobId) {
+      await this.assertCanChangeJob(current, dto.jobId);
+    }
 
     const updatedApplication = await this.applicationRepository.preload({
       id,
@@ -261,19 +277,56 @@ export class ApplicationsService {
     return this.applicationRepository.save(updatedApplication);
   }
 
+  /**
+   * A job is set while the application is still in New, so an advanced
+   * application never loses its job or moves to another one, and an
+   * application is never put on a closed or paused job.
+   */
+  private async assertCanChangeJob(
+    application: Application,
+    jobId: string | null,
+  ) {
+    if (!jobId) {
+      throw new BadRequestException(
+        "A job cannot be removed from an application",
+      );
+    }
+    if (application.stage !== ApplicationStage.NEW) {
+      throw new BadRequestException(
+        "The job can be changed only while the application is in New",
+      );
+    }
+    const job = await this.dataSource
+      .getRepository(Job)
+      .findOne({ where: { id: jobId } });
+    if (!job) throw new NotFoundException(`Job with ID ${jobId} not found`);
+    if (job.status === JobStatus.CLOSED || job.status === JobStatus.PAUSED) {
+      throw new BadRequestException(
+        `The job is ${job.status}: applications cannot be added to it`,
+      );
+    }
+  }
+
   async changeStage(id: string, dto: ChangeStageDto, actorId: string) {
     const application = await this.findOne(id);
     const currentStage = application.stage;
     const newStage = dto.stage;
 
-    if (newStage === ApplicationStage.REJECTED) {
-      if (!dto.rejectionReason) {
-        throw new BadRequestException("Rejection reason is required");
-      }
-    } else if (newStage === ApplicationStage.HIRED) {
-      if (currentStage !== ApplicationStage.OFFER) {
-        throw new BadRequestException("Only from Offer");
-      }
+    const transitionError = getStageTransitionError({
+      from: currentStage,
+      to: newStage,
+      hasJob: Boolean(application.jobId),
+      jobStatus: application.job?.status,
+      restoreStage:
+        currentStage === ApplicationStage.REJECTED
+          ? findStageBeforeRejection(application.events)
+          : null,
+    });
+    if (transitionError) {
+      throw new BadRequestException(transitionError);
+    }
+    if (newStage === ApplicationStage.REJECTED && !dto.rejectionReason) {
+      throw new BadRequestException("Rejection reason is required");
     }
     // else if (newStage === ApplicationStage.OFFER) {
     //   const scoreCard = await this.scoreCardRepository.findOne({
@@ -286,6 +339,11 @@ export class ApplicationsService {
     //     throw new BadRequestException("Requires PROCEED score card");
     // }
     application.stage = newStage;
+    if (currentStage === ApplicationStage.REJECTED) {
+      // Restored: the old rejection no longer applies.
+      application.rejectionReason = null;
+      application.rejectionComment = null;
+    }
     if (dto.rejectionReason) application.rejectionReason = dto.rejectionReason;
     if (dto.rejectionComment) {
       application.rejectionComment = dto.rejectionComment;
@@ -437,6 +495,14 @@ export class ApplicationsService {
         "Application must be in OFFER stage to be accepted",
       );
     }
+
+    const hireError = getStageTransitionError({
+      from: application.stage,
+      to: ApplicationStage.HIRED,
+      hasJob: Boolean(application.jobId),
+      jobStatus: application.job?.status,
+    });
+    if (hireError) throw new UnprocessableEntityException(hireError);
 
     const oldStage = application.stage;
     application.stage = ApplicationStage.HIRED;
@@ -996,6 +1062,14 @@ export class ApplicationsService {
           "Application must be in OFFER stage to be hired",
         );
       }
+
+      const hireError = getStageTransitionError({
+        from: application.stage,
+        to: ApplicationStage.HIRED,
+        hasJob: Boolean(application.jobId),
+        jobStatus: application.job?.status,
+      });
+      if (hireError) throw new UnprocessableEntityException(hireError);
 
       if (
         user.role === UserRole.RECRUITER &&

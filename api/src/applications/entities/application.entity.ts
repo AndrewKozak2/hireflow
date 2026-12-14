@@ -59,10 +59,10 @@ export class Application {
     enum: RejectionReason,
     nullable: true,
   })
-  rejectionReason?: RejectionReason;
+  rejectionReason?: RejectionReason | null;
 
   @Column({ type: "text", nullable: true })
-  rejectionComment?: string;
+  rejectionComment?: string | null;
 
   @Column({ type: "uuid", nullable: true })
   recruiterId?: string;

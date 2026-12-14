@@ -62,7 +62,7 @@ describe("PossibleJobsCard", () => {
   });
 
   it("lists the jobs the email could mean", async () => {
-    renderCard({ id: "app-1", jobId: null });
+    renderCard({ id: "app-1", jobId: null, stage: "new" });
 
     expect(await screen.findByText("Possible jobs")).toBeInTheDocument();
     expect(
@@ -82,7 +82,7 @@ describe("PossibleJobsCard", () => {
     assignJobAndRunScreening.mockResolvedValue({
       screening: Promise.resolve({ aiScore: 74 }),
     });
-    renderCard({ id: "app-1", jobId: null }, onRefresh);
+    renderCard({ id: "app-1", jobId: null, stage: "new" }, onRefresh);
 
     const buttons = await screen.findAllByRole("button", { name: "Assign" });
     await userEvent.click(buttons[1]);
@@ -110,7 +110,7 @@ describe("PossibleJobsCard", () => {
         ],
       },
     });
-    renderCard({ id: "app-1", jobId: null });
+    renderCard({ id: "app-1", jobId: null, stage: "new" });
 
     const reasonText = await screen.findByText(reason);
     expect(reasonText).toHaveAttribute("aria-expanded", "false");
@@ -123,7 +123,16 @@ describe("PossibleJobsCard", () => {
   });
 
   it("shows nothing for an application that already has a job", async () => {
-    renderCard({ id: "app-1", jobId: "qa" });
+    renderCard({ id: "app-1", jobId: "qa", stage: "new" });
+
+    await waitFor(() =>
+      expect(ApplicationsService.getJobSuggestions).not.toHaveBeenCalled(),
+    );
+    expect(screen.queryByText("Possible jobs")).not.toBeInTheDocument();
+  });
+
+  it("shows nothing for an application past New, which cannot get a job", async () => {
+    renderCard({ id: "app-1", jobId: null, stage: "pre_interview" });
 
     await waitFor(() =>
       expect(ApplicationsService.getJobSuggestions).not.toHaveBeenCalled(),
@@ -133,7 +142,7 @@ describe("PossibleJobsCard", () => {
 
   it("shows nothing to a hiring manager, who cannot assign jobs", async () => {
     asRole("hiring_manager");
-    renderCard({ id: "app-1", jobId: null });
+    renderCard({ id: "app-1", jobId: null, stage: "new" });
 
     await waitFor(() =>
       expect(ApplicationsService.getJobSuggestions).not.toHaveBeenCalled(),
@@ -143,7 +152,7 @@ describe("PossibleJobsCard", () => {
 
   it("shows nothing when there is nothing to suggest", async () => {
     ApplicationsService.getJobSuggestions.mockResolvedValue({});
-    renderCard({ id: "app-1", jobId: null });
+    renderCard({ id: "app-1", jobId: null, stage: "new" });
 
     await waitFor(() =>
       expect(ApplicationsService.getJobSuggestions).toHaveBeenCalledWith([

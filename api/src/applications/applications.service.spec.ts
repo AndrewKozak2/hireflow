@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Logger,
   NotFoundException,
   UnprocessableEntityException,
@@ -10,6 +11,9 @@ import { getRepositoryToken } from "@nestjs/typeorm";
 import * as mammoth from "mammoth";
 import { Readable } from "stream";
 import { DataSource } from "typeorm";
+import { ApplicationStage } from "./enums/application-stage.enum";
+import { ApplicationEventType } from "./enums/application-event-type.enum";
+import { JobStatus } from "../job/enums/job-status.enum";
 import { ApplicationsService } from "./applications.service";
 import { Application } from "./entities/application.entity";
 import { ApplicationEvent } from "./entities/application-event.entity";
@@ -36,7 +40,11 @@ const mockExtractRawText = mammoth.extractRawText as jest.Mock;
 describe("ApplicationsService", () => {
   let service: ApplicationsService;
 
-  const mockApplicationRepository = { update: jest.fn() };
+  const mockApplicationRepository = {
+    update: jest.fn(),
+    save: jest.fn(),
+    preload: jest.fn(),
+  };
   const mockCandidateCvRepository = { find: jest.fn() };
   const mockStorageService = { download: jest.fn() };
   const mockLlmClientService = { runTask: jest.fn() };
@@ -337,5 +345,138 @@ describe("ApplicationsService", () => {
         ).resolves.toBe(managedApplication);
       },
     );
+  });
+  describe("changeStage", () => {
+    const stagedApplication = (overrides: Partial<Application> = {}) =>
+      ({
+        id: "application-1",
+        stage: ApplicationStage.NEW,
+        jobId: "job-1",
+        job: { title: "Backend Developer", status: JobStatus.ACTIVE },
+        candidate: null,
+        events: [],
+        ...overrides,
+      }) as unknown as Application;
+
+    let createEvent: jest.SpyInstance;
+
+    beforeEach(() => {
+      mockApplicationRepository.save.mockImplementation((app: Application) =>
+        Promise.resolve(app),
+      );
+
+      createEvent = jest.spyOn(service as any, "createEvent");
+      createEvent.mockResolvedValue(undefined);
+    });
+
+    it("moves an application to a later stage and records it", async () => {
+      jest.spyOn(service, "findOne").mockResolvedValue(stagedApplication());
+
+      const saved = await service.changeStage(
+        "application-1",
+        { stage: ApplicationStage.TECHNICAL_INTERVIEW },
+        "user-1",
+      );
+
+      expect(saved.stage).toBe(ApplicationStage.TECHNICAL_INTERVIEW);
+      expect(createEvent).toHaveBeenCalledWith(
+        "application-1",
+        "user-1",
+        ApplicationEventType.STAGE_CHANGED,
+        {
+          from: ApplicationStage.NEW,
+          to: ApplicationStage.TECHNICAL_INTERVIEW,
+        },
+      );
+    });
+
+    it("refuses to move an application without a job past New", async () => {
+      jest
+        .spyOn(service, "findOne")
+        .mockResolvedValue(
+          stagedApplication({ jobId: null as never, job: null as never }),
+        );
+
+      await expect(
+        service.changeStage(
+          "application-1",
+          { stage: ApplicationStage.SCREENING },
+          "user-1",
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockApplicationRepository.save).not.toHaveBeenCalled();
+    });
+
+    it("still requires a reason to reject", async () => {
+      jest.spyOn(service, "findOne").mockResolvedValue(stagedApplication());
+
+      await expect(
+        service.changeStage(
+          "application-1",
+          { stage: ApplicationStage.REJECTED },
+          "user-1",
+        ),
+      ).rejects.toThrow("Rejection reason is required");
+    });
+
+    it("restores a rejected application and clears the old rejection", async () => {
+      jest.spyOn(service, "findOne").mockResolvedValue(
+        stagedApplication({
+          stage: ApplicationStage.REJECTED,
+          rejectionReason: "not_qualified" as never,
+          rejectionComment: "Too junior",
+          events: [
+            {
+              type: ApplicationEventType.STAGE_CHANGED,
+              createdAt: new Date("2026-10-04T10:00:00Z"),
+              payload: {
+                from: ApplicationStage.PRE_INTERVIEW,
+                to: ApplicationStage.REJECTED,
+              },
+            },
+          ] as never,
+        }),
+      );
+
+      const saved = await service.changeStage(
+        "application-1",
+        { stage: ApplicationStage.PRE_INTERVIEW },
+        "user-1",
+      );
+
+      expect(saved.stage).toBe(ApplicationStage.PRE_INTERVIEW);
+      expect(saved.rejectionReason).toBeNull();
+      expect(saved.rejectionComment).toBeNull();
+    });
+  });
+
+  describe("update", () => {
+    it("refuses to change the stage outside changeStage", async () => {
+      jest.spyOn(service, "findOne").mockResolvedValue({
+        id: "application-1",
+        stage: ApplicationStage.NEW,
+      } as unknown as Application);
+
+      await expect(
+        service.update("application-1", { stage: ApplicationStage.SCREENING }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockApplicationRepository.preload).not.toHaveBeenCalled();
+    });
+
+    it("refuses to remove the job or change it after New", async () => {
+      jest.spyOn(service, "findOne").mockResolvedValue({
+        id: "application-1",
+        stage: ApplicationStage.TECHNICAL_INTERVIEW,
+        jobId: "job-1",
+      } as unknown as Application);
+
+      await expect(
+        service.update("application-1", { jobId: null as never }),
+      ).rejects.toThrow("cannot be removed");
+      await expect(
+        service.update("application-1", { jobId: "job-2" }),
+      ).rejects.toThrow("only while the application is in New");
+      expect(mockApplicationRepository.preload).not.toHaveBeenCalled();
+    });
   });
 });

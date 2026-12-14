@@ -17,6 +17,7 @@ import { ApplicationCard } from "./ApplicationCard.jsx";
 import { RejectionModal } from "./RejectionModal.jsx";
 import { HireConfirmationModal } from "./HireConfirmationModal.jsx";
 import { PipelineMinimap } from "./PipelineMinimap.jsx";
+import { getStageTransitionError } from "../../../../utils/stageRules.js";
 
 import {
   STAGES,
@@ -79,7 +80,6 @@ export function PipelineTab({
   }
 
   const handleDragStart = (event) => {
-    if (isPipelineLocked) return;
     setActiveId(event.active.id);
   };
 
@@ -87,12 +87,15 @@ export function PipelineTab({
     const { active, over } = event;
     setActiveId(null);
 
-    if (isPipelineLocked) {
-      notifications.show({
-        title: "Move Blocked",
-        message: "Applications cannot be moved when the job is closed.",
-        color: "orange",
-      });
+    const showBlocked = (message) =>
+      notifications.show({ title: "Move Blocked", message, color: "orange" });
+
+    // On a locked job the other columns do not accept a drop, so `over` is
+    // empty there; explain why instead of silently snapping the card back.
+    if (isPipelineLocked && over?.id !== "rejected") {
+      showBlocked(
+        "The job is closed or paused: applications can only be rejected.",
+      );
       return;
     }
 
@@ -107,6 +110,12 @@ export function PipelineTab({
 
     if (application.stage === newStage) return;
 
+    const transitionError = getStageTransitionError(application, newStage);
+    if (transitionError) {
+      showBlocked(transitionError);
+      return;
+    }
+
     if (newStage === "rejected") {
       const candidateName = [
         application.candidate?.firstName,
@@ -120,16 +129,6 @@ export function PipelineTab({
         jobTitle: application.job?.title || "the position",
       });
     } else if (newStage === "hired") {
-      if (application.stage !== "offer") {
-        notifications.show({
-          title: "Move Blocked",
-          message:
-            "Candidates can only be moved to Hired from the Offer stage.",
-          color: "orange",
-        });
-        return;
-      }
-
       // Intercept: open hire confirmation modal instead of calling API directly
       setHireData({ applicationId, application });
     } else {

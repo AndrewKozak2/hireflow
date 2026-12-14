@@ -15,6 +15,7 @@ import { useDraggable } from "@dnd-kit/core";
 import { useNavigate } from "react-router-dom";
 import { IconChevronRight } from "@tabler/icons-react";
 import { STAGES, SOURCE_META } from "../../../../constants/application";
+import { getNextStage } from "../../../../utils/stageRules";
 import { ROUTES } from "../../../../routes/routes";
 
 export function ApplicationCard({
@@ -29,8 +30,9 @@ export function ApplicationCard({
     useDraggable({
       id: application.id,
     });
-  const isLocked =
-    isPipelineLocked || ["hired", "rejected"].includes(application.stage);
+  // On a closed or paused job a card can still be dragged, but only to
+  // Rejected (the other columns do not accept it).
+  const isLocked = ["hired", "rejected"].includes(application.stage);
   const dragProps = isLocked ? {} : { ...attributes, ...listeners };
   const navigate = useNavigate();
 
@@ -60,7 +62,8 @@ export function ApplicationCard({
     navigate(ROUTES.APPLICATION_DETAIL.replace(":id", application.id));
   };
 
-  const nextStage = getNextStage(application.stage);
+  const nextStageId = isPipelineLocked ? null : getNextStage(application);
+  const nextStage = STAGES.find((stage) => stage.id === nextStageId) || null;
   const stopCardInteraction = (event) => {
     event.stopPropagation();
   };
@@ -130,7 +133,7 @@ export function ApplicationCard({
             <SourceBadge source={application.source} />
           </Group>
 
-          {nextStage && !isPipelineLocked && (
+          {nextStage && (
             <Popover
               width={200}
               position="bottom"
@@ -250,14 +253,4 @@ function getDayColor(days) {
   if (days >= 10) return "red";
   if (days >= 5) return "orange";
   return "gray";
-}
-
-function getNextStage(currentStage) {
-  const activeStages = STAGES.filter(
-    (s) => s.id !== "rejected" && s.id !== "hired",
-  );
-  const currentIndex = activeStages.findIndex((s) => s.id === currentStage);
-  if (currentIndex === -1 || currentIndex === activeStages.length - 1)
-    return null;
-  return activeStages[currentIndex + 1];
 }

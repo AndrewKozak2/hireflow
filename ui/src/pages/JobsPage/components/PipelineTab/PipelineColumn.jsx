@@ -26,7 +26,8 @@ export function PipelineColumn({
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: id,
-    disabled: isPipelineLocked,
+    // A closed or paused job still lets applications be rejected.
+    disabled: isPipelineLocked && id !== "rejected",
   });
   const theme = useMantineTheme();
 
